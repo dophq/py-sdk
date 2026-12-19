@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import json
 import socket
 import ssl
@@ -190,8 +191,9 @@ def test_reports_nothing_listening_as_connection_refused() -> None:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
+    # Windows retries a refused connection for about 2 s before giving up.
     with pytest.raises(DopbaseNetworkError) as caught:
-        fetch(api(f"http://127.0.0.1:{port}"))
+        fetch(api(f"http://127.0.0.1:{port}", timeout=10.0))
     assert caught.value.code == "CONNECTION_REFUSED"
     assert str(caught.value).startswith(f"Nothing is answering at http://127.0.0.1:{port}.")
 
@@ -289,7 +291,7 @@ def test_retries_a_5xx_then_succeeds() -> None:
 
 @pytest.mark.usefixtures("no_backoff")
 def test_retries_a_network_error() -> None:
-    transport, calls = counting(ConnectionResetError(54, "reset"))
+    transport, calls = counting(ConnectionResetError(errno.ECONNRESET, "reset"))
     assert fetch(api("https://h.dev", retries=1), transport).status == "fetched"
     assert len(calls) == 2
 
@@ -359,7 +361,7 @@ def _cert_error() -> ssl.SSLCertVerificationError:
             ],
         ),
         (
-            ConnectionRefusedError(61, "Connection refused"),
+            ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"),
             "CONNECTION_REFUSED",
             [
                 "Nothing is answering at https://acme.dopbase.dev.",
@@ -372,7 +374,7 @@ def _cert_error() -> ssl.SSLCertVerificationError:
             ["Couldn't find the host acme.dopbase.dev (EAI_NONAME).", "Check DOPBASE_SERVER."],
         ),
         (
-            ConnectionResetError(54, "Connection reset by peer"),
+            ConnectionResetError(errno.ECONNRESET, "Connection reset by peer"),
             "CONNECTION_RESET",
             [
                 "Dopbase at https://acme.dopbase.dev closed the connection before answering (ECONNRESET)."
@@ -398,6 +400,16 @@ def test_says_why_the_request_failed(reason: BaseException, code: str, lines: li
     assert error.__cause__ is reason
     assert error.__cause__.__traceback__ is None
     assert error.__context__ is None
+
+
+def test_names_windows_socket_errors_as_node_does(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.error
+
+    monkeypatch.setitem(errno.errorcode, 10054, "WSAECONNRESET")
+    wrapped = urllib.error.URLError(ConnectionResetError(10054, "reset"))
+    with pytest.raises(DopbaseNetworkError) as caught:
+        attempt(api("https://acme.dopbase.dev"), failing(wrapped), None)
+    assert str(caught.value).endswith("closed the connection before answering (ECONNRESET).")
 
 
 def test_suggests_plain_http_for_a_local_tls_failure() -> None:

@@ -377,11 +377,11 @@ def _network_code(reason: BaseException) -> str:
     return "NETWORK_ERROR"
 
 
-_GAI_NAMES = {
-    getattr(socket, name): name
-    for name in ("EAI_NONAME", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA")
-    if hasattr(socket, name)
-}
+_GAI_NAMES: dict[int, str] = {}
+# Windows gives EAI_NODATA the same number as EAI_NONAME, so the first name wins.
+for _name in ("EAI_NONAME", "EAI_AGAIN", "EAI_FAIL", "EAI_NODATA"):
+    if hasattr(socket, _name):
+        _GAI_NAMES.setdefault(getattr(socket, _name), _name)
 
 
 def _detail(reason: BaseException) -> str:
@@ -390,9 +390,10 @@ def _detail(reason: BaseException) -> str:
         return reason.reason
     number = getattr(reason, "errno", None)
     if isinstance(reason, socket.gaierror):
-        return _GAI_NAMES.get(number, "")
+        return _GAI_NAMES.get(number, "") if isinstance(number, int) else ""
     if isinstance(number, int):
-        return errno.errorcode.get(number, "")
+        # Windows names socket errors WSAECONNRESET; Node says ECONNRESET everywhere.
+        return errno.errorcode.get(number, "").removeprefix("WSA")
     return ""
 
 
