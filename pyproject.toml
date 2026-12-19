@@ -1,0 +1,121 @@
+[project]
+name = "dopbase-sdk"
+dynamic = ["version"]
+description = "Load secrets and environment variables at runtime from Dopbase, the self-hosted secrets manager. Sync and asyncio, servers and serverless."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Dopbase", email = "dev@dopbase.com" }]
+requires-python = ">=3.11"
+dependencies = ["cryptography>=42"]
+keywords = [
+  "dopbase",
+  "sdk",
+  "secrets",
+  "secrets-manager",
+  "secret-rotation",
+  "self-hosted",
+  "environment-variables",
+  "env-vars",
+  "dotenv",
+  "python-dotenv-alternative",
+  "config",
+  "asyncio",
+  "serverless",
+  "aws-lambda",
+  "django",
+  "flask",
+  "fastapi",
+  "pydantic",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: Software Development :: Libraries",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://dopbase.com"
+Documentation = "https://docs.dopbase.com/"
+Repository = "https://github.com/dophq/py-sdk"
+Issues = "https://github.com/dophq/py-sdk/issues"
+Changelog = "https://github.com/dophq/py-sdk/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "pydantic>=2",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/dopbase/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dopbase"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "src/dopbase",
+  "tests",
+  "scripts",
+  "README.md",
+  "CHANGELOG.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "LICENSE",
+  "NOTICE",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "PT", "RET"]
+# The formatter wraps code; long docstrings and messages read better unwrapped.
+ignore = ["S101", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S103", "S104", "S105", "S106", "S108"]
+# The smoke test runs the interpreter it just installed, with arguments it builds itself.
+"scripts/**" = ["S603"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["src", "scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# helpers.py lives in tests/; importlib mode lets test files share a name across folders.
+pythonpath = ["tests"]
+addopts = ["--import-mode=importlib"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["dopbase"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
